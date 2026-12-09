@@ -2,7 +2,7 @@ const VERSION = document.querySelector("meta[name=app-version]").content;
 const { firebaseConfig, cloudinary, agenda } = await import(`./config.js?v=${VERSION}`);
 
 const { start: START, end: END, step: STEP, cupo: CUPO } = agenda;
-const TRATS = ["Consulta", "Limpieza", "Arreglo / caries", "Endodoncia", "Extracción", "Ortodoncia", "Blanqueamiento", "Implante", "Urgencia", "Otro"];
+const TRATS = ["Consulta", "Limpieza", "Arreglo / caries", "Endodoncia", "Extracción", "Ortodoncia", "Tratamiento periodontal", "Prótesis", "Perno y corona", "Urgencia", "Otro"];
 const cap = { pendiente: "Pendiente", confirmado: "Confirmado", atendido: "Atendido", cancelado: "Cancelado" };
 
 const ADMIN = "dientinturnero@gmail.com";

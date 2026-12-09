@@ -139,11 +139,11 @@ function cobCorta(t) { const p = pacientes.find(x => x.id === t.pid); return p?.
 const stat = (n, txt, c = "") => `<div class="stat ${c}"><b>${n}</b><span>${txt}</span></div>`;
 function card(t, showDate, i = 0) {
   return `<button class="appt s-${t.est}" data-id="${t.id}" style="--i:${Math.min(i, 12)}"><div class="top-row"><span class="name">${esc(t.nombre)}</span><span class="tag">${cap[t.est]}</span></div>
-  <div class="sub">${showDate ? fd(t.dia) + " · " : ""}${t.hora} · ${esc(t.trat)} · ${t.dur} min${t.imp ? " · " + plata(t) : ""}${fichaDe(t)}${t.tel ? " · " + esc(t.tel) : ""}${cobCorta(t)}</div>
+  <div class="sub">${showDate ? fd(t.dia) + " · " : ""}${t.hora} · ${esc(t.trat)} · ${t.dur} min${t.imp ? " · " + plata(t) + (t.est === "atendido" && t.pago ? " " + t.pago : "") : ""}${fichaDe(t)}${t.tel ? " · " + esc(t.tel) : ""}${cobCorta(t)}</div>
   ${t.notas ? `<div class="sub">${esc(t.notas)}</div>` : ""}</button>`;
 }
 function render() {
-  ({ agenda: renderA, calendario: renderC, pacientes: renderP, equipo: renderU })[view]();
+  ({ agenda: renderA, calendario: renderC, pacientes: renderP, caja: renderK, equipo: renderU })[view]();
   $("plst").innerHTML = pacientes.map(p => `<option value="${esc(p.nombre)}">`).join("");
 }
 function renderA() {
@@ -208,7 +208,7 @@ function renderP() {
 /* ---------- Navegación ---------- */
 function tab(v) {
   view = v; setSeg($("tabs"), v);
-  ["agenda", "calendario", "pacientes", "equipo"].forEach(n => $("v-" + n).classList.toggle("hide", n !== v));
+  ["agenda", "calendario", "pacientes", "caja", "equipo"].forEach(n => $("v-" + n).classList.toggle("hide", n !== v));
   $("nuevoTxt").textContent = v === "pacientes" ? "Nuevo paciente" : "Nuevo turno";
   if (v === "calendario") { calMes = monthOf(current); calSel = current; }
   render();
@@ -216,6 +216,46 @@ function tab(v) {
 seg($("tabs"), tab);
 narrow.addEventListener("change", () => store && render());
 $("nuevo").onclick = () => view === "pacientes" ? openP(null) : open(null);
+/* ---------- Caja: cobrado = turnos atendidos con importe ---------- */
+let kmodo = "dia";
+function rango() {
+  if (kmodo === "dia") return [current, current];
+  const d = new Date(current + "T12:00"); d.setDate(d.getDate() - (d.getDay() + 6) % 7); // lunes
+  const fin = new Date(d); fin.setDate(d.getDate() + 6);
+  return [iso(d), iso(fin)];
+}
+const suma = (l, f) => l.filter(f).reduce((a, t) => a + (t.imp || 0), 0);
+const ars = n => "$" + num(n);
+function renderK() {
+  const [a, b] = rango(), l = turnos.filter(t => t.dia >= a && t.dia <= b);
+  $("kfecha").textContent = kmodo === "dia" ? (narrow.matches ? corto : largo)(a) : `${fd(a).slice(0, 5)} al ${fd(b).slice(0, 5)}`;
+  const cob = l.filter(t => t.est === "atendido" && t.imp), pesos = t => (t.mon || "ARS") === "ARS";
+  const usd = suma(cob, t => t.mon === "USD");
+  $("kstats").innerHTML = stat(ars(suma(cob, pesos)), "cobrado", "c-conf")
+    + stat(ars(suma(cob, t => pesos(t) && t.pago !== "transferencia")), "efectivo")
+    + stat(ars(suma(cob, t => pesos(t) && t.pago === "transferencia")), "transferencia")
+    + (usd ? stat("USD " + num(usd), "cobrado en dólares", "c-conf") : "")
+    + stat(ars(suma(l, t => pesos(t) && (t.est === "pendiente" || t.est === "confirmado"))), "a cobrar", "c-pend");
+  if (kmodo === "semana") {
+    const dias = Array.from({ length: 7 }, (_, i) => { const d = new Date(a + "T12:00"); d.setDate(d.getDate() + i); return iso(d); });
+    $("klist").innerHTML = dias.map((d, i) => {
+      const c = cob.filter(t => t.dia === d);
+      return `<button class="urow krow" data-kd="${d}" style="--i:${i}"><div class="grow"><b class="cap">${largo(d)}</b><div class="sub">${c.length} cobrado${c.length === 1 ? "" : "s"}</div></div><b>${ars(suma(c, pesos))}</b></button>`;
+    }).join("");
+    return;
+  }
+  const lista = cob.sort((x, y) => x.hora.localeCompare(y.hora));
+  $("klist").innerHTML = lista.length ? lista.map((t, i) => card(t, false, i)).join("") : `<p class="empty">No hay cobros este día. Se cuentan los turnos marcados como Atendido.</p>`;
+}
+seg($("kmodo"), v => { kmodo = v; renderK(); });
+const kmove = n => { const d = new Date(current + "T12:00"); d.setDate(d.getDate() + n * (kmodo === "dia" ? 1 : 7)); current = iso(d); renderK(); };
+$("kprev").onclick = () => kmove(-1); $("knext").onclick = () => kmove(1);
+$("khoy").onclick = () => { current = hoyISO(); renderK(); };
+$("klist").onclick = e => {
+  const d = e.target.closest("[data-kd]"), a = e.target.closest(".appt");
+  if (d) { current = d.dataset.kd; kmodo = "dia"; setSeg($("kmodo"), "dia"); renderK(); }
+  else if (a) open(turnos.find(x => x.id === a.dataset.id));
+};
 const shift = n => { const d = new Date(current + "T12:00"); d.setDate(d.getDate() + n); current = iso(d); render(); };
 $("prev").onclick = () => shift(-1); $("next").onclick = () => shift(1);
 $("hoy").onclick = () => { current = hoyISO(); $("buscar").value = ""; render(); };
@@ -241,7 +281,9 @@ $("plist").onclick = e => { const b = e.target.closest("[data-pid]"); if (b) ope
 
 /* ---------- Turno ---------- */
 $("trat").innerHTML = TRATS.map((t, i) => `<button type="button" data-v="${t}" aria-pressed="${!i}">${t}</button>`).join("");
-["trat", "est"].forEach(id => seg($(id)));
+seg($("trat")); seg($("pago"));
+const showPago = () => $("pagoBox").classList.toggle("hide", val($("est")) !== "atendido");
+seg($("est"), showPago);
 seg($("dur"), renderSlots);
 // Importe: pesos con montos rápidos, USD a mano
 const ARS = [20000, 40000, 60000, 80000, 100000, 120000, 150000, 200000];
@@ -283,7 +325,7 @@ function open(t, hora) {
   $("dt").textContent = t ? "Editar turno" : "Nuevo turno";
   $("nombre").value = t?.nombre || ""; $("tel").value = t?.tel || ""; $("notas").value = t?.notas || "";
   setDate($("dia"), t?.dia || current);
-  setSeg($("dur"), String(t?.dur || 15)); setSeg($("trat"), t?.trat || "Consulta"); setSeg($("est"), t?.est || "pendiente");
+  setSeg($("dur"), String(t?.dur || 15)); setSeg($("trat"), t?.trat || "Consulta"); setSeg($("est"), t?.est || "pendiente"); setSeg($("pago"), t?.pago || "efectivo"); showPago();
   setSeg($("mon"), t?.mon || "ARS"); $("imp").value = t?.imp ? num(t.imp) : ""; setSeg($("impArs"), String(t?.imp || "")); showImp();
   $("hora").dataset.value = t?.hora || hora || ""; renderSlots();
   setCobT(t ? pacientes.find(x => x.id === t.pid) : null);
@@ -293,7 +335,7 @@ function open(t, hora) {
 $("f").addEventListener("submit", async e => {
   e.preventDefault();
   const nombre = $("nombre").value.trim(), prev = turnos.find(x => x.id === editId) || {};
-  const t = { ...prev, id: editId || uid(), nombre, tel: $("tel").value.trim(), dia: $("dia").dataset.value, hora: val($("hora")), trat: val($("trat")), dur: +val($("dur")), est: val($("est")), mon: val($("mon")), imp: entero($("imp").value), notas: $("notas").value.trim(), ...stamp(prev) };
+  const t = { ...prev, id: editId || uid(), nombre, tel: $("tel").value.trim(), dia: $("dia").dataset.value, hora: val($("hora")), trat: val($("trat")), dur: +val($("dur")), est: val($("est")), mon: val($("mon")), imp: entero($("imp").value), pago: val($("est")) === "atendido" ? val($("pago")) : "", notas: $("notas").value.trim(), ...stamp(prev) };
   if (!t.hora) { $("err").textContent = "Elegí un horario."; return; }
   const c = activo(t) && lleno(t);
   if (c) { $("err").textContent = `Ese horario ya tiene ${CUPO} pacientes (${c.map(x => x.nombre).join(" y ")}).`; return; }

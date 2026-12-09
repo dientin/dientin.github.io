@@ -258,7 +258,7 @@ dialog form{display:flex;flex-direction:column;max-height:inherit}
   /* barra de pestañas abajo, estilo app */
   .top .tabs{position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:6;margin:0;
     background:color-mix(in srgb,var(--surface) 88%,transparent);backdrop-filter:blur(16px);border:1px solid var(--line);border-radius:22px;padding:6px;box-shadow:var(--shadow-lg)}
-  .top .tabs button{flex:1;flex-direction:column;gap:3px;font-size:.7rem;min-height:52px;padding:0;border-radius:16px}
+  .top .tabs button{flex:1 1 0;min-width:0;flex-direction:column;gap:3px;font-size:.7rem;min-height:52px;padding:0;border-radius:16px}
   .top .tabs button[aria-pressed=true]{background:var(--brand-soft);color:var(--brand)}
   .tabs svg{width:22px;height:22px}
   main{padding:14px 12px calc(110px + env(safe-area-inset-bottom))}
@@ -305,3 +305,9 @@ dialog form{display:flex;flex-direction:column;max-height:inherit}
 .thumb button .i{width:12px;height:12px;margin:auto}
 .toast{display:flex;align-items:center;gap:10px}
 .toast .i{width:18px;height:18px}
+
+/* ---------- Caja ---------- */
+.krow{width:100%;text-align:left;color:inherit;font:inherit;cursor:pointer;transition:border-color .2s}
+.krow:hover{border-color:var(--brand)}
+.cap{text-transform:capitalize}
+#kmodo button{min-width:84px}

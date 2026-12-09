@@ -139,7 +139,7 @@ function cobCorta(t) { const p = pacientes.find(x => x.id === t.pid); return p?.
 const stat = (n, txt, c = "") => `<div class="stat ${c}"><b>${n}</b><span>${txt}</span></div>`;
 function card(t, showDate, i = 0) {
   return `<button class="appt s-${t.est}" data-id="${t.id}" style="--i:${Math.min(i, 12)}"><div class="top-row"><span class="name">${esc(t.nombre)}</span><span class="tag">${cap[t.est]}</span></div>
-  <div class="sub">${showDate ? fd(t.dia) + " · " : ""}${t.hora} · ${esc(t.trat)} · ${t.dur} min${fichaDe(t)}${t.tel ? " · " + esc(t.tel) : ""}${cobCorta(t)}</div>
+  <div class="sub">${showDate ? fd(t.dia) + " · " : ""}${t.hora} · ${esc(t.trat)} · ${t.dur} min${t.imp ? " · " + plata(t) : ""}${fichaDe(t)}${t.tel ? " · " + esc(t.tel) : ""}${cobCorta(t)}</div>
   ${t.notas ? `<div class="sub">${esc(t.notas)}</div>` : ""}</button>`;
 }
 function render() {
@@ -243,6 +243,19 @@ $("plist").onclick = e => { const b = e.target.closest("[data-pid]"); if (b) ope
 $("trat").innerHTML = TRATS.map((t, i) => `<button type="button" data-v="${t}" aria-pressed="${!i}">${t}</button>`).join("");
 ["trat", "est"].forEach(id => seg($(id)));
 seg($("dur"), renderSlots);
+// Importe: pesos con montos rápidos, USD a mano
+const ARS = [20000, 40000, 60000, 80000, 100000, 120000, 150000, 200000];
+const num = n => Number(n).toLocaleString("es-AR");
+const plata = t => (t.mon === "USD" ? "USD " : "$") + num(t.imp);
+$("impArs").innerHTML = ARS.map(n => `<button type="button" data-v="${n}">$${num(n)}</button>`).join("");
+seg($("impArs"), v => $("imp").value = num(v));
+$("imp").addEventListener("input", () => setSeg($("impArs"), String(+$("imp").value.replace(/\D/g, ""))));
+function showImp() {
+  const m = val($("mon"));
+  $("impBox").classList.toggle("hide", !m); $("impArs").classList.toggle("hide", m !== "ARS");
+  $("impLbl").textContent = m === "USD" ? "Monto en USD" : "Otro monto en pesos";
+}
+seg($("mon"), showImp);
 seg($("tcob"), () => $("tcobrow").classList.toggle("hide", !["obra social", "prepaga"].includes(val($("tcob")))));
 $("dia").addEventListener("change", renderSlots);
 $("hora").onclick = e => { const b = e.target.closest("button"); if (b && !b.disabled) { setSeg($("hora"), b.dataset.v); $("err").textContent = ""; } };
@@ -270,6 +283,7 @@ function open(t, hora) {
   $("nombre").value = t?.nombre || ""; $("tel").value = t?.tel || ""; $("notas").value = t?.notas || "";
   setDate($("dia"), t?.dia || current);
   setSeg($("dur"), String(t?.dur || 15)); setSeg($("trat"), t?.trat || "Consulta"); setSeg($("est"), t?.est || "pendiente");
+  setSeg($("mon"), t?.mon || ""); $("imp").value = t?.imp ? num(t.imp) : ""; setSeg($("impArs"), String(t?.imp || "")); showImp();
   $("hora").dataset.value = t?.hora || hora || ""; renderSlots();
   setCobT(t ? pacientes.find(x => x.id === t.pid) : null);
   $("err").textContent = ""; $("aud").innerHTML = t ? audit(t) : ""; $("del").hidden = $("wa").hidden = !t;
@@ -278,7 +292,7 @@ function open(t, hora) {
 $("f").addEventListener("submit", async e => {
   e.preventDefault();
   const nombre = $("nombre").value.trim(), prev = turnos.find(x => x.id === editId) || {};
-  const t = { ...prev, id: editId || uid(), nombre, tel: $("tel").value.trim(), dia: $("dia").dataset.value, hora: val($("hora")), trat: val($("trat")), dur: +val($("dur")), est: val($("est")), notas: $("notas").value.trim(), ...stamp(prev) };
+  const t = { ...prev, id: editId || uid(), nombre, tel: $("tel").value.trim(), dia: $("dia").dataset.value, hora: val($("hora")), trat: val($("trat")), dur: +val($("dur")), est: val($("est")), mon: val($("mon")), imp: val($("mon")) ? +$("imp").value.replace(/\D/g, "") || 0 : 0, notas: $("notas").value.trim(), ...stamp(prev) };
   if (!t.hora) { $("err").textContent = "Elegí un horario."; return; }
   const c = activo(t) && lleno(t);
   if (c) { $("err").textContent = `Ese horario ya tiene ${CUPO} pacientes (${c.map(x => x.nombre).join(" y ")}).`; return; }

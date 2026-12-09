@@ -246,13 +246,14 @@ seg($("dur"), renderSlots);
 // Importe: pesos con montos rápidos, USD a mano
 const ARS = [20000, 40000, 60000, 80000, 100000, 120000, 150000, 200000];
 const num = n => Number(n).toLocaleString("es-AR");
+const entero = s => +s.split(",")[0].replace(/\D/g, "") || 0; // sin centavos: corta en la coma decimal
 const plata = t => (t.mon === "USD" ? "USD " : "$") + num(t.imp);
 $("impArs").innerHTML = ARS.map(n => `<button type="button" data-v="${n}">$${num(n)}</button>`).join("");
 seg($("impArs"), v => $("imp").value = num(v));
-$("imp").addEventListener("input", () => setSeg($("impArs"), String(+$("imp").value.replace(/\D/g, ""))));
+$("imp").addEventListener("input", () => setSeg($("impArs"), String(entero($("imp").value))));
 function showImp() {
   const m = val($("mon"));
-  $("impBox").classList.toggle("hide", !m); $("impArs").classList.toggle("hide", m !== "ARS");
+  $("impArs").classList.toggle("hide", m !== "ARS");
   $("impLbl").textContent = m === "USD" ? "Monto en USD" : "Otro monto en pesos";
 }
 seg($("mon"), showImp);
@@ -283,7 +284,7 @@ function open(t, hora) {
   $("nombre").value = t?.nombre || ""; $("tel").value = t?.tel || ""; $("notas").value = t?.notas || "";
   setDate($("dia"), t?.dia || current);
   setSeg($("dur"), String(t?.dur || 15)); setSeg($("trat"), t?.trat || "Consulta"); setSeg($("est"), t?.est || "pendiente");
-  setSeg($("mon"), t?.mon || ""); $("imp").value = t?.imp ? num(t.imp) : ""; setSeg($("impArs"), String(t?.imp || "")); showImp();
+  setSeg($("mon"), t?.mon || "ARS"); $("imp").value = t?.imp ? num(t.imp) : ""; setSeg($("impArs"), String(t?.imp || "")); showImp();
   $("hora").dataset.value = t?.hora || hora || ""; renderSlots();
   setCobT(t ? pacientes.find(x => x.id === t.pid) : null);
   $("err").textContent = ""; $("aud").innerHTML = t ? audit(t) : ""; $("del").hidden = $("wa").hidden = !t;
@@ -292,7 +293,7 @@ function open(t, hora) {
 $("f").addEventListener("submit", async e => {
   e.preventDefault();
   const nombre = $("nombre").value.trim(), prev = turnos.find(x => x.id === editId) || {};
-  const t = { ...prev, id: editId || uid(), nombre, tel: $("tel").value.trim(), dia: $("dia").dataset.value, hora: val($("hora")), trat: val($("trat")), dur: +val($("dur")), est: val($("est")), mon: val($("mon")), imp: val($("mon")) ? +$("imp").value.replace(/\D/g, "") || 0 : 0, notas: $("notas").value.trim(), ...stamp(prev) };
+  const t = { ...prev, id: editId || uid(), nombre, tel: $("tel").value.trim(), dia: $("dia").dataset.value, hora: val($("hora")), trat: val($("trat")), dur: +val($("dur")), est: val($("est")), mon: val($("mon")), imp: entero($("imp").value), notas: $("notas").value.trim(), ...stamp(prev) };
   if (!t.hora) { $("err").textContent = "Elegí un horario."; return; }
   const c = activo(t) && lleno(t);
   if (c) { $("err").textContent = `Ese horario ya tiene ${CUPO} pacientes (${c.map(x => x.nombre).join(" y ")}).`; return; }
